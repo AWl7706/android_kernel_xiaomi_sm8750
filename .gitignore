@@ -174,3 +174,9 @@ sphinx_*/
 
 # Rust analyzer configuration
 /rust-project.json
+
+# dada SUSFS kernel build outputs / fetched third-party sources
+/out-*/
+/dist/
+/KernelSU
+/.dada-src/

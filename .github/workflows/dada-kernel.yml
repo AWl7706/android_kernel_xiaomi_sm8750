@@ -1,0 +1,159 @@
+name: Build dada SUSFS kernel
+
+# Manual workflow: builds both kernel variants for one LineageOS ROM build using the
+# stock boot.img of that build (for the kernel release string + AVB parameters) and,
+# when publish=true, attaches the artifacts to a GitHub Release.
+on:
+  workflow_dispatch:
+    inputs:
+      rom_build:
+        description: "LineageOS ROM build date, e.g. 20261230"
+        required: true
+        default: "20261230"
+      stock_boot_url:
+        description: "URL of the stock boot.img of that ROM build"
+        required: true
+        default: "https://dl.ilovekt.com/lineage/dada/vanilla/lineage-24.0-20261230-UNOFFICIAL-dada-boot.img"
+      stock_boot_sha256:
+        description: "sha256 of the stock boot.img"
+        required: true
+        default: "de2a4852541d39f102d900d8c08eccf91b6623d7f11353bc7510fbf7bea59f64"
+      release_tag:
+        description: "Release tag when publish=true, e.g. dada-24.0-20261230"
+        required: false
+        default: ""
+      publish:
+        description: "Create/update a GitHub Release with the built assets"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Disk report and swap file
+        run: |
+          df -h
+          free -h
+          if [ ! -f /swapfile ]; then
+            sudo fallocate -l 16G /swapfile || sudo dd if=/dev/zero of=/swapfile bs=1M count=16384
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+          fi
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libssl-dev libelf-dev \
+            libncurses-dev dwarves cpio kmod rsync zip unzip python3 device-tree-compiler \
+            zstd lz4 xz-utils erofs-utils
+
+      - name: Cache clang r596125 tarball
+        uses: actions/cache@v4
+        with:
+          path: ~/toolchains/clang-r596125.tar.gz
+          key: clang-r596125-android17-release-v1
+
+      - name: Fetch clang r596125
+        run: |
+          mkdir -p "$HOME/toolchains/clang-r596125"
+          if [ ! -x "$HOME/toolchains/clang-r596125/bin/clang" ]; then
+            if [ ! -s "$HOME/toolchains/clang-r596125.tar.gz" ] || ! gzip -t "$HOME/toolchains/clang-r596125.tar.gz"; then
+              curl --http1.1 -fSL --retry 5 -o "$HOME/toolchains/clang-r596125.tar.gz" \
+                "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/android17-release/clang-r596125.tar.gz"
+            fi
+            tar -xzf "$HOME/toolchains/clang-r596125.tar.gz" -C "$HOME/toolchains/clang-r596125"
+          fi
+          "$HOME/toolchains/clang-r596125/bin/clang" --version | head -1
+
+      - name: Fetch stock boot image of the target ROM build
+        run: |
+          mkdir -p downloads
+          curl -fSL --retry 5 -A "Mozilla/5.0" -o downloads/stock-boot.img "${{ inputs.stock_boot_url }}"
+          echo "${{ inputs.stock_boot_sha256 }}  downloads/stock-boot.img" | sha256sum -c -
+
+      - name: Build SukiSU and KernelSU variants
+        env:
+          CLANG_DIR: /home/runner/toolchains/clang-r596125
+          JOBS: "4"
+        run: |
+          for v in sukisu ksu; do
+            echo "::group::build $v"
+            VARIANT="$v" STOCK_BOOT=downloads/stock-boot.img bash dada/build.sh
+            echo "::endgroup::"
+          done
+
+      - name: Package release assets
+        run: |
+          set -euo pipefail
+          eval "$(python3 dada/tools/stock_info.py downloads/stock-boot.img)"
+          REL="$STOCK_RELEASE"
+          ROM_BUILD="${{ inputs.rom_build }}"
+          TAG="${{ inputs.release_tag }}"
+          [ -n "$TAG" ] || TAG="dada-24.0-$ROM_BUILD"
+          mkdir -p release
+          for v in sukisu ksu; do
+            NAME="$v-$REL"
+            cp "dist/boot-$NAME.img" "dist/Image-$NAME" "dist/kernel-$NAME.config" release/
+            bash dada/tools/make_anykernel3.sh "$v" "dist/boot-$NAME.img" "$REL" "release/AnyKernel3-$NAME.zip"
+            cp "dist/sha256-$NAME.txt" "release/sha256-$NAME.txt"
+            python3 dada/tools/check_kallsyms_hide.py "out-$v" > "release/kallsyms-audit-$v.txt" || true
+          done
+          for v in sukisu ksu; do
+            python3 dada/tools/make_update_json.py --variant "$v" --release "$REL" --tag "$TAG" \
+              --ak3 "release/AnyKernel3-$v-$REL.zip" --out "release/update-$v.json"
+          done
+          {
+            echo "Kernel release: $REL"
+            echo "ROM build: lineage-24.0-$ROM_BUILD-UNOFFICIAL-dada"
+            echo "Workflow commit: $GITHUB_SHA"
+            echo "Stock boot sha256: ${{ inputs.stock_boot_sha256 }}"
+            echo "Files:"
+            ( cd release && sha256sum boot-*.img AnyKernel3-*.zip Image-* kernel-*.config update-*.json )
+          } > release/build-info.txt
+          ( cd release && sha256sum boot-*.img AnyKernel3-*.zip Image-* kernel-*.config update-*.json > SHA256SUMS )
+          {
+            echo "SUSFS kernels for Xiaomi 15 (dada) - LineageOS 24.0 build $ROM_BUILD"
+            echo
+            echo "Kernel release: $REL (identical to the stock kernel release)"
+            echo
+            echo "For ROM build lineage-24.0-$ROM_BUILD-UNOFFICIAL-dada only."
+            echo "Flash boot-<variant>.img with fastboot, or AnyKernel3-<variant>.zip in SukiSU Manager / KernelFlasher."
+            echo "See dada/README.md for manager versions, SUSFS userspace setup, rollback and source build instructions."
+            echo
+            cat release/SHA256SUMS
+          } > release/RELEASE_NOTES.md
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dada-susfs-${{ inputs.rom_build }}
+          path: release/*
+          retention-days: 7
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.release_tag }}"
+          [ -n "$TAG" ] || TAG="dada-24.0-${{ inputs.rom_build }}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/* --clobber
+          else
+            gh release create "$TAG" --draft --title "dada SUSFS kernel ${{ inputs.rom_build }}" \
+              --notes-file release/RELEASE_NOTES.md release/*
+            gh release edit "$TAG" --draft=false
+          fi
