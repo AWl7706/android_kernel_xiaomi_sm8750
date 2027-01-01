@@ -17,6 +17,9 @@ OUT_ZIP="${4:?output zip path}"
 AK3_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"  # osm0sis/AnyKernel3 main, 2027-01-01
 
 [ -f "$BOOT_IMG" ] || { echo "ERROR: $BOOT_IMG not found"; exit 1; }
+BOOT_IMG="$(realpath "$BOOT_IMG")"
+mkdir -p "$(dirname "$OUT_ZIP")"
+OUT_ZIP="$(cd "$(dirname "$OUT_ZIP")" && pwd)/$(basename "$OUT_ZIP")"
 case "$VARIANT" in
   sukisu)    KERNEL_NAME="SukiSU Nova + SUSFS"; FEATURES="SukiSU Nova builtin (UAPI 7) + SUSFS v2.4.0, built-in" ;;
   susfs|ksu) KERNEL_NAME="KernelSU + SUSFS";    FEATURES="official KernelSU (UAPI 7) + SUSFS v2.4.0, built-in" ;;
