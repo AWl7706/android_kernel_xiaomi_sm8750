@@ -191,11 +191,12 @@ required by Kbuild):
 STOCK_BOOT=lineage-24.0-20261230-UNOFFICIAL-dada-boot.img
 
 VARIANT=sukisu STOCK_BOOT=$STOCK_BOOT CLANG_DIR=~/toolchains/clang-r596125 bash dada/build.sh
-VARIANT=ksu    STOCK_BOOT=$STOCK_BOOT CLANG_DIR=~/toolchains/clang-r596125 bash dada/build.sh
+VARIANT=susfs  STOCK_BOOT=$STOCK_BOOT CLANG_DIR=~/toolchains/clang-r596125 bash dada/build.sh
 
 # optional AnyKernel3 zips
-bash dada/tools/make_anykernel3.sh sukisu dist/boot-sukisu-6.6.164-4k-gb6a1f426c597.img \
-     6.6.164-4k-gb6a1f426c597 dist/AnyKernel3-sukisu-6.6.164-4k-gb6a1f426c597.zip
+REL=6.6.164-4k-gb6a1f426c597
+bash dada/tools/make_anykernel3.sh sukisu dist/boot-sukisu-$REL.img $REL dist/AnyKernel3-sukisu-$REL.zip
+bash dada/tools/make_anykernel3.sh susfs  dist/boot-susfs-$REL.img  $REL dist/AnyKernel3-susfs-$REL.zip
 ```
 
 `dada/build.sh` fetches the pinned third-party sources into `.dada-src/`:

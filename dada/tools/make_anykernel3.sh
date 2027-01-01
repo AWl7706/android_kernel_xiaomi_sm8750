@@ -4,12 +4,13 @@
 # verifies size + sha256 after flashing; it never repacks the kernel on-device.
 #
 # Usage:
-#   make_anykernel3.sh <variant: sukisu|ksu> <boot.img> <release> <out.zip>
+#   make_anykernel3.sh <variant: sukisu|susfs> <boot.img> <release> <out.zip>
+#   (alias: ksu = susfs, the official KernelSU variant)
 # Env:
 #   AK3_SRC  optional pre-cloned osm0sis/AnyKernel3 checkout
 set -euo pipefail
 
-VARIANT="${1:?variant (sukisu|ksu)}"
+VARIANT="${1:?variant (sukisu|susfs)}"
 BOOT_IMG="${2:?boot.img path}"
 RELEASE="${3:?kernel release string}"
 OUT_ZIP="${4:?output zip path}"
@@ -17,9 +18,9 @@ AK3_COMMIT="41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1"  # osm0sis/AnyKernel3 main
 
 [ -f "$BOOT_IMG" ] || { echo "ERROR: $BOOT_IMG not found"; exit 1; }
 case "$VARIANT" in
-  sukisu) KERNEL_NAME="SukiSU Nova + SUSFS"; FEATURES="SukiSU Nova builtin (UAPI 7) + SUSFS v2.4.0, built-in" ;;
-  ksu)    KERNEL_NAME="KernelSU + SUSFS";   FEATURES="official KernelSU (UAPI 7) + SUSFS v2.4.0, built-in" ;;
-  *) echo "ERROR: variant must be sukisu or ksu"; exit 1 ;;
+  sukisu)    KERNEL_NAME="SukiSU Nova + SUSFS"; FEATURES="SukiSU Nova builtin (UAPI 7) + SUSFS v2.4.0, built-in" ;;
+  susfs|ksu) KERNEL_NAME="KernelSU + SUSFS";    FEATURES="official KernelSU (UAPI 7) + SUSFS v2.4.0, built-in" ;;
+  *) echo "ERROR: variant must be sukisu or susfs"; exit 1 ;;
 esac
 
 WORK="$(mktemp -d)"

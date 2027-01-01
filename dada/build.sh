@@ -10,7 +10,7 @@
 #               (e.g. lineage-24.0-20261230-UNOFFICIAL-dada-boot.img). It supplies the
 #               target kernel release string and the AVB parameters to re-sign with.
 # Optional:
-#   VARIANT     sukisu (default) | ksu
+#   VARIANT     sukisu (default) | susfs   (susfs = official KernelSU variant; alias: ksu)
 #   OUT         build directory (default: <kernel>/out-<variant>)
 #   DIST        output directory for boot.img/Image/checksums (default: <kernel>/dist)
 #   CLANG_DIR   AOSP clang r596125 directory (default: $HOME/toolchains/clang-r596125)
@@ -21,9 +21,14 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DADA_DIR="$ROOT/dada"
 VARIANT="${VARIANT:-sukisu}"
+case "$VARIANT" in
+  sukisu)     OUTNAME=sukisu; KSU_MODE=sukisu; FRAG=vendor/xiaomi/dada-sukisu.config ;;
+  susfs|ksu)  OUTNAME=susfs;  KSU_MODE=ksu;    FRAG=vendor/xiaomi/dada-susfs.config ;;
+  *) echo "ERROR: VARIANT must be sukisu or susfs (alias ksu)"; exit 1 ;;
+esac
 STOCK_BOOT="${STOCK_BOOT:?set STOCK_BOOT to the stock boot.img of the target ROM build}"
 STOCK_BOOT="$(realpath "$STOCK_BOOT")"
-OUT="${OUT:-$ROOT/out-$VARIANT}"
+OUT="${OUT:-$ROOT/out-$OUTNAME}"
 DIST="${DIST:-$ROOT/dist}"
 CLANG_DIR="${CLANG_DIR:-$HOME/toolchains/clang-r596125}"
 JOBS="${JOBS:-$(nproc)}"
@@ -56,21 +61,17 @@ fetch_pinned() {  # url commit dir
   git -C "$dir" checkout --quiet --detach "$commit"
   [ "$(git -C "$dir" rev-parse HEAD)" = "$commit" ] || { echo "ERROR: cannot checkout $commit in $dir"; exit 1; }
 }
-if [ "$VARIANT" = "sukisu" ]; then
+if [ "$KSU_MODE" = "sukisu" ]; then
   fetch_pinned "$SUKISU_URL" "$SUKISU_COMMIT" "$SRC_CACHE/SukiSU"
-  [ -d KernelSU ] && [ ! -L KernelSU ] && { echo "ERROR: unexpected KernelSU dir in kernel tree"; exit 1; }
   rm -rf KernelSU && ln -s "$SRC_CACHE/SukiSU" KernelSU
-  FRAG=vendor/xiaomi/dada-sukisu.config
-elif [ "$VARIANT" = "ksu" ]; then
+else
   fetch_pinned "$KSU_URL" "$KSU_COMMIT" "$SRC_CACHE/KernelSU"
   rm -rf KernelSU && cp -a "$SRC_CACHE/KernelSU" KernelSU
-  if [ -d "$SRC_CACHE/susfs4ksu/.git" ] || git clone --quiet --branch gki-android15-6.6 "$SUSFS_URL" "$SRC_CACHE/susfs4ksu"; then
-    git -C "$SRC_CACHE/susfs4ksu" checkout --quiet --detach "$SUSFS_COMMIT"
+  if [ ! -d "$SRC_CACHE/susfs4ksu/.git" ]; then
+    git clone --quiet --branch gki-android15-6.6 "$SUSFS_URL" "$SRC_CACHE/susfs4ksu"
   fi
+  git -C "$SRC_CACHE/susfs4ksu" checkout --quiet --detach "$SUSFS_COMMIT"
   ( cd KernelSU && git apply "$SRC_CACHE/susfs4ksu/kernel_patches/KernelSU/10_enable_susfs_for_ksu.patch" )
-  FRAG=vendor/xiaomi/dada-susfs.config
-else
-  echo "ERROR: VARIANT must be sukisu or ksu"; exit 1
 fi
 ln -sfn ../KernelSU/kernel drivers/kernelsu
 grep -q 'kernelsu' drivers/Makefile || { echo "ERROR: drivers/Makefile lacks kernelsu entry"; exit 1; }
@@ -106,14 +107,14 @@ done
 if grep -q '^CONFIG_TRIM_UNUSED_KSYMS=y' "$OUT/.config"; then echo "ERROR: TRIM_UNUSED_KSYMS enabled"; exit 1; fi
 
 # 4. Build. LOCALVERSION='' (empty env var) stops scripts/setlocalversion from appending "+".
-echo "== building $VARIANT ($JOBS jobs)"
+echo "== building $OUTNAME ($JOBS jobs)"
 time env LOCALVERSION= "${MK[@]}" -j"$JOBS" Image
 REL="$(env LOCALVERSION= "${MK[@]}" -s kernelrelease | tail -1)"
 [ "$REL" = "$STOCK_RELEASE" ] || { echo "ERROR: kernelrelease '$REL' != stock '$STOCK_RELEASE'"; exit 1; }
 echo "== kernel release: $REL"
 
 # 5. Package: copy Image, repack + AVB-sign boot.img with the ROM's test key.
-NAME="$VARIANT-$STOCK_RELEASE"
+NAME="$OUTNAME-$STOCK_RELEASE"
 cp "$OUT/arch/arm64/boot/Image" "$DIST/Image-$NAME"
 python3 "$DADA_DIR/tools/repack_boot.py" \
   --image "$OUT/arch/arm64/boot/Image" \

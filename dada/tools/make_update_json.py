@@ -14,7 +14,7 @@ import os
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--variant", required=True, choices=["sukisu", "ksu"])
+    ap.add_argument("--variant", required=True, choices=["sukisu", "susfs", "ksu"])
     ap.add_argument("--release", required=True, help="kernel release, e.g. 6.6.164-4k-gb6a1f426c597")
     ap.add_argument("--tag", required=True, help="GitHub release tag, e.g. dada-24.0-20261230")
     ap.add_argument("--ak3", required=True, help="AnyKernel3 zip path")
@@ -27,6 +27,7 @@ def main():
     ak3_name = os.path.basename(args.ak3)
     sha1 = hashlib.sha1(open(args.ak3, "rb").read()).hexdigest()
     variant_name = "SukiSU Nova + SUSFS" if args.variant == "sukisu" else "KernelSU + SUSFS"
+    out_variant = "sukisu" if args.variant == "sukisu" else "susfs"
     data = {
         "kernel": {
             "name": f"{variant_name} for Xiaomi 15 (dada) - LineageOS 24.0",
@@ -42,7 +43,7 @@ def main():
     with open(args.out, "w") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
-    print(f"wrote {args.out}: {variant_name} {args.release} (AK3 sha1 {sha1})")
+    print(f"wrote {args.out}: {variant_name} ({out_variant}) {args.release} (AK3 sha1 {sha1})")
 
 
 if __name__ == "__main__":

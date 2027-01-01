@@ -88,7 +88,7 @@ jobs:
           CLANG_DIR: /home/runner/toolchains/clang-r596125
           JOBS: "4"
         run: |
-          for v in sukisu ksu; do
+          for v in sukisu susfs; do
             echo "::group::build $v"
             VARIANT="$v" STOCK_BOOT=downloads/stock-boot.img bash dada/build.sh
             echo "::endgroup::"
@@ -103,14 +103,14 @@ jobs:
           TAG="${{ inputs.release_tag }}"
           [ -n "$TAG" ] || TAG="dada-24.0-$ROM_BUILD"
           mkdir -p release
-          for v in sukisu ksu; do
+          for v in sukisu susfs; do
             NAME="$v-$REL"
             cp "dist/boot-$NAME.img" "dist/Image-$NAME" "dist/kernel-$NAME.config" release/
             bash dada/tools/make_anykernel3.sh "$v" "dist/boot-$NAME.img" "$REL" "release/AnyKernel3-$NAME.zip"
             cp "dist/sha256-$NAME.txt" "release/sha256-$NAME.txt"
             python3 dada/tools/check_kallsyms_hide.py "out-$v" > "release/kallsyms-audit-$v.txt" || true
           done
-          for v in sukisu ksu; do
+          for v in sukisu susfs; do
             python3 dada/tools/make_update_json.py --variant "$v" --release "$REL" --tag "$TAG" \
               --ak3 "release/AnyKernel3-$v-$REL.zip" --out "release/update-$v.json"
           done
