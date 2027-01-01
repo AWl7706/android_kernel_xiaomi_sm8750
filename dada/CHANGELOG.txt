@@ -1,0 +1,17 @@
+Xiaomi 15 (dada) SUSFS kernels - LineageOS 24.0
+=================================================
+
+dada-24.0-20261230  (kernel 6.6.164-4k-gb6a1f426c597)
+  - Built for ROM build lineage-24.0-20261230-UNOFFICIAL-dada (Linux 6.6.164,
+    upstream xiaomi-dada/android_kernel_xiaomi_sm8750 lineage-24.0 b6a1f426c597).
+  - Variants: SukiSU Nova builtin (reports 35207, UAPI 7) + SUSFS v2.4.0 inline
+    hooks, and official KernelSU (32777, UAPI 7) + SUSFS v2.4.0.
+  - SUSFS v2.4.0 (simonpunk/susfs4ksu gki-android15-6.6 07b2a144) with all
+    features enabled, kallsyms hide-list prefix hardening (0 residual names).
+  - Same uname -r / vermagic as stock; 918 stock modules audited, 39864 symbol
+    references, 0 CRC mismatches; boot.img AVB footer signed with the ROM key.
+
+dada-24.0-20261207  (kernel 6.6.163-4k-gade50dd9b8c1)
+  - Built for ROM build lineage-24.0-20261207-UNOFFICIAL-dada (Linux 6.6.163,
+    upstream ade50dd9b8c199a4ea1c5f11daaa92c56e06f065).
+  - Same variants, SUSFS v2.4.0, kallsyms hardening, KMI/CRC audit and AVB.

@@ -1,0 +1,13 @@
+{
+  "kernel": {
+    "name": "SukiSU Nova + SUSFS for Xiaomi 15 (dada) - LineageOS 24.0",
+    "version": "6.6.164-4k-gb6a1f426c597",
+    "link": "https://github.com/AWl7706/android_kernel_xiaomi_sm8750/releases/download/dada-24.0-20261230/AnyKernel3-sukisu-6.6.164-4k-gb6a1f426c597.zip",
+    "changelog_url": "https://raw.githubusercontent.com/AWl7706/android_kernel_xiaomi_sm8750/dada-susfs/dada/CHANGELOG.txt",
+    "date": "2027-01-01",
+    "sha1": "a77e73fa15707ddc183dd7c1fe2a73a27fbe80b2"
+  },
+  "support": {
+    "link": "https://github.com/AWl7706/android_kernel_xiaomi_sm8750/issues"
+  }
+}
